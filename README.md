@@ -1,72 +1,54 @@
 # OpenTubeX APT repository
 
-This repository publishes signed OpenTubeX packages for Debian and Ubuntu at
-[apt.opentubex.org](https://apt.opentubex.org). It supports `amd64` and `arm64`
-systems.
+Signed OpenTubeX packages for Debian and Ubuntu on `amd64` and `arm64`, served
+from [apt.opentubex.org](https://apt.opentubex.org).
 
-## Install OpenTubeX
+## Install
 
-```sh
-sudo install -d -m 0755 /etc/apt/keyrings
-wget -qO- https://apt.opentubex.org/opentubex-archive-keyring.gpg \
-  | sudo tee /etc/apt/keyrings/opentubex-archive-keyring.gpg >/dev/null
-sudo tee /etc/apt/sources.list.d/opentubex.sources >/dev/null <<'EOF'
-Types: deb
-URIs: https://apt.opentubex.org
-Suites: stable
-Components: main
-Signed-By: /etc/apt/keyrings/opentubex-archive-keyring.gpg
-EOF
-sudo apt update
-sudo apt install opentubex
-```
+[apt.opentubex.org](https://apt.opentubex.org) has the setup commands, including
+how to switch to nightly builds.
 
-If you set up the repository with the older one-line
-`/etc/apt/sources.list.d/opentubex.list` entry, delete that file after adding
-`opentubex.sources`.
+## Channels
 
-Development snapshots are available through the opt-in `nightly` suite:
+| Suite     | Contents                                                 |
+| --------- | -------------------------------------------------------- |
+| `stable`  | The latest release                                       |
+| `nightly` | The latest nightly, or the latest release if it is newer |
 
-```sh
-sudo sed -i 's/^Suites: stable$/Suites: nightly/' /etc/apt/sources.list.d/opentubex.sources
-sudo apt update
-sudo apt install opentubex
-```
+Each suite has its own signed metadata, so `stable` never offers a nightly
+package.
 
-Stable and nightly packages are indexed separately. The nightly suite carries
-the latest stable release while it is newer than the latest nightly.
+## Publishing
 
-## How publishing works
+When a release or nightly in
+[OpenTubeX/OpenTubeX](https://github.com/OpenTubeX/OpenTubeX) has uploaded its
+packages, it sends this repository an `opentubex-release` or `opentubex-nightly`
+dispatch with the tag. The **Publish APT repository** workflow then:
 
-After an OpenTubeX stable or nightly release finishes uploading its packages,
-the application repository sends a repository dispatch containing the exact
-release tag. The publish workflow then:
+1. finds the latest release and the latest nightly;
+2. downloads their `amd64` and `arm64` `.deb` files and checks their package
+   names and architectures;
+3. builds and signs the `stable` and `nightly` suites;
+4. deploys them with the landing page to GitHub Pages.
 
-1. resolves the latest stable release and the latest nightly; the nightly suite
-   follows whichever of the two was published last;
-2. downloads their `amd64` and `arm64` `.deb` assets;
-3. validates their package names and Debian architectures;
-4. creates isolated `stable` and `nightly` metadata;
-5. deploys the signed static repository to GitHub Pages.
+You can also run the workflow manually. Without a `releaseTag` it publishes the
+latest release and nightly.
 
-The workflow can also be run manually. It publishes the latest stable release
-and nightly, or the release given as `releaseTag`.
+## Landing page
+
+The landing page is in `static/`. `style.css`, `site.js`, `mark.svg`, and
+`fonts/` are the same in every OpenTubeX package repository, so copy changes to
+them to the others.
 
 ## Maintainer setup
 
-1. Create a dedicated, passphrase-protected GPG key for this repository.
-2. Add its ASCII-armored private key as the `APT_GPG_PRIVATE_KEY` repository
-   secret and its passphrase as `APT_GPG_PASSPHRASE`.
-3. In **Settings → Pages**, select **GitHub Actions** as the source and configure
-   `apt.opentubex.org` as the custom domain.
-4. Add a DNS `CNAME` record from `apt.opentubex.org` to
-   `opentubex.github.io`.
-5. Run the **Publish APT repository** workflow once.
-
-The OpenTubeX application repository uses its existing `PUSH_TOKEN` secret to
-send the cross-repository dispatch. That token needs write access to this
-repository.
-
-To rotate the signing key, publish the new public key out-of-band before
-replacing the secrets. Existing installations trust only the key they already
-downloaded.
+- The `APT_GPG_PRIVATE_KEY` and `APT_GPG_PASSPHRASE` secrets hold the
+  repository signing key (`apt@opentubex.org`), which expires on 2029-07-20.
+  Users trust only the key they downloaded, so publish a new key on the landing
+  page before signing with it.
+- GitHub Pages uses GitHub Actions as its source, with `apt.opentubex.org` as
+  the custom domain. Its DNS `CNAME` record points to `opentubex.github.io`.
+- The `PUSH_TOKEN` secret in OpenTubeX/OpenTubeX needs write access to this
+  repository to send the dispatches.
+- The weekly **Token expiry** workflow opens an issue in OpenTubeX/OpenTubeX
+  when the signing key expires within 30 days or stops working.
